@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Escala de folgas semanais</title>
+<meta name="claude:search" content="Gerador de escala de folgas semanais para equipes. Distribui uma folga por colaborador por semana, de segunda a sexta, sem repetir o mesmo dia da semana em semanas seguidas. Tabela por colaborador e por semana, com cores por dia da semana. Parecido com planilha de escala de trabalho.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#F5F6F4;--surface:#fff;--ink:#16262E;--muted:#5B6B73;--line:#D9DFE0;--field:#fff;
+--d1:#2F5D9E;--d2:#1E7F70;--d3:#9A6200;--d4:#B03A63;--d5:#6A4C9C;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101A1F;--surface:#17242B;--ink:#E6EDEE;--muted:#93A4AB;--line:#2A3A42;--field:#101A1F;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101A1F;--surface:#17242B;--ink:#E6EDEE;--muted:#93A4AB;--line:#2A3A42;--field:#101A1F;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:clamp(1.9rem,5vw,2.8rem);line-height:1.05;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:1.2rem;margin:36px 0 10px}
+.lead{color:var(--muted);margin:0 0 22px;max-width:60ch}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+label{display:block;font-weight:500;font-size:.92rem;margin-bottom:4px}
+input[type=date],input[type=number],textarea{width:100%;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+textarea{min-height:176px;resize:vertical}
+.check{display:flex;gap:8px;align-items:flex-start;font-weight:400}
+.check input{margin-top:5px}
+.names{grid-row:span 2}
+button{font:inherit;font-weight:700;background:var(--ink);color:var(--bg);border:0;border-radius:6px;padding:10px 18px;cursor:pointer}
+:focus-visible{outline:3px solid var(--d1);outline-offset:2px}
+.hint{color:var(--muted);font-size:.86rem;margin:4px 0 0}
+.status{margin:18px 0 0;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface)}
+.status.ok{border-left:6px solid var(--d2)}
+.status.bad{border-left:6px solid var(--d4)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}
+tr:last-child td{border-bottom:0}
+thead th{font-weight:500;font-size:.85rem;color:var(--muted);vertical-align:bottom}
+thead th b{display:block;color:var(--ink);font-size:.95rem}
+tbody th{position:sticky;left:0;background:var(--surface);font-weight:700;border-right:1px solid var(--line);z-index:1}
+.chip{display:inline-block;color:#fff;border-radius:6px;padding:2px 9px;font-weight:500;font-size:.9rem;margin:1px 4px 1px 0}
+.d1{background:var(--d1)}.d2{background:var(--d2)}.d3{background:var(--d3)}.d4{background:var(--d4)}.d5{background:var(--d5)}
+.byday thead th{border-top:4px solid var(--line)}
+.byday th.h1{border-top-color:var(--d1)}.byday th.h2{border-top-color:var(--d2)}.byday th.h3{border-top-color:var(--d3)}.byday th.h4{border-top-color:var(--d4)}.byday th.h5{border-top-color:var(--d5)}
+.byday td{white-space:normal;min-width:130px}
+.na{color:var(--muted)}
+.cx{display:grid;gap:4px;max-height:176px;overflow:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+@media print{body{background:#fff;color:#000}.panel,.status,button,.hint,.cp{display:none}.scroll{overflow:visible}th,td{padding:4px 6px;font-size:11px}.chip{border:1px solid #000;color:#000!important;background:#fff!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Escala de folgas semanais</h1>
+  <p class="lead">Uma folga por colaborador em cada semana, de segunda a sexta. O mesmo dia da semana não se repete em semanas seguidas.</p>
+
+  <section class="panel" aria-label="Configuração">
+    <div>
+      <label for="start">Data inicial de trabalho</label>
+      <input type="date" id="start" value="2026-12-16">
+      <p class="hint">As semanas vão de segunda a domingo.</p>
+    </div>
+    <div>
+      <label for="weeks">Quantidade de semanas</label>
+      <input type="number" id="weeks" min="1" max="52" value="12">
+    </div>
+    <div class="names">
+      <label for="names">Colaboradores (um por linha)</label>
+      <textarea id="names"></textarea>
+    </div>
+    <div>
+      <label>Operadoras de caixa</label>
+      <div id="caixa" class="cx"></div>
+      <p class="hint">As marcadas nunca folgam no mesmo dia entre si.</p>
+    </div>
+    <div>
+      <label class="check"><input type="checkbox" id="partial"> <span>Dar folga também na primeira semana, se for parcial</span></label>
+      <p class="hint">Desmarcado: quem começa no meio da semana trabalha os primeiros 5 dias e a primeira folga vem na semana seguinte.</p>
+      <p style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button id="go" type="button">Gerar escala</button> <button id="xl" type="button" hidden>Baixar planilha (.xlsx)</button></p>
+      <p id="xlmsg" class="hint" role="status"></p>
+    </div>
+  </section>
+
+  <div id="status" class="status" role="status" hidden></div>
+
+  <h2>Folgas por colaborador</h2>
+  <div class="legend" id="legend"></div>
+  <div class="scroll"><table id="t1"></table></div>
+
+  <h2>Quem folga em cada dia</h2>
+  <div class="scroll"><table id="t2" class="byday"></table></div>
+
+  <div class="cp">
+    <h2>Copiar para o Excel</h2>
+    <p class="lead">Se o botão de baixar não funcionar: clique na caixa, selecione tudo (Ctrl+A), copie (Ctrl+C) e cole na célula A1 de uma planilha do Excel ou do Google Planilhas.</p>
+    <label for="tsv1">Por colaborador</label>
+    <textarea id="tsv1" readonly></textarea>
+    <label for="tsv2" style="margin-top:12px">Por semana</label>
+    <textarea id="tsv2" readonly></textarea>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function(){
+var DIAS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],DAY=864e5,KEY='escala-folgas-v1';
+var $=function(id){return document.getElementById(id)};
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function parse(s){var p=s.split('-').map(Number);return Date.UTC(p[0],p[1]-1,p[2])}
+function fmt(t){var d=new Date(t);return String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')}
+
+/* Algoritmo húngaro (custo mínimo) para linhas <= colunas */
+function hungarian(a){
+  var n=a.length,m=a[0].length,INF=1e15,u=Array(n+1).fill(0),v=Array(m+1).fill(0),p=Array(m+1).fill(0),way=Array(m+1).fill(0);
+  for(var i=1;i<=n;i++){
+    p[0]=i;var j0=0,minv=Array(m+1).fill(INF),used=Array(m+1).fill(false);
+    do{
+      used[j0]=true;var i0=p[j0],delta=INF,j1=0;
+      for(var j=1;j<=m;j++)if(!used[j]){
+        var cur=a[i0-1][j-1]-u[i0]-v[j];
+        if(cur<minv[j]){minv[j]=cur;way[j]=j0}
+        if(minv[j]<delta){delta=minv[j];j1=j}
+      }
+      for(var k=0;k<=m;k++){if(used[k]){u[p[k]]+=delta;v[k]-=delta}else minv[k]-=delta}
+      j0=j1;
+    }while(p[j0]!==0);
+    do{var q=way[j0];p[j0]=p[q];j0=q}while(j0);
+  }
+  var res=Array(n);for(var c=1;c<=m;c++)if(p[c])res[p[c]-1]=c-1;return res;
+}
+
+function generate(names,startStr,weeks,partial,cx){
+  var t0=parse(startStr),N=names.length;
+  var monday=t0-((new Date(t0).getUTCDay()+6)%7)*DAY;
+  var counts=names.map(function(){return Array(7).fill(0)}),load=Array(7).fill(0),prev=Array(N).fill(-1),out=[];
+  for(var w=0;w<weeks;w++){
+    var mon=monday+w*7*DAY,days=[];
+    for(var i=1;i<=5;i++){var t=mon+(i-1)*DAY;if(t>=t0)days.push({wd:i,t:t})}
+    var partialWeek=days.length<5;
+    if(!days.length||(partialWeek&&!partial)){out.push({mon:mon,days:days,off:null});continue}
+    var cap=Math.ceil(N/days.length)+1,slots=[];
+    days.forEach(function(d,di){for(var k=0;k<cap;k++)slots.push({di:di,k:k})});
+    var cost=names.map(function(_,e){
+      return slots.map(function(s){
+        var wd=days[s.di].wd;
+        if(prev[e]===wd||(cx[e]&&s.k>0))return 1e6;
+        return s.k*200+counts[e][wd]*40+load[wd]*3+((e*3+wd+w)%7)*0.1;
+      });
+    });
+    var asg=hungarian(cost),off=[];
+    asg.forEach(function(c,e){
+      var d=days[slots[c].di];off.push(d);
+      counts[e][d.wd]++;load[d.wd]++;
+    });
+    off.forEach(function(d,e){prev[e]=d.wd});
+    out.push({mon:mon,days:days,off:off});
+  }
+  return out;
+}
+
+function chip(d){return '<span class="chip d'+d.wd+'">'+DIAS[d.wd]+' '+fmt(d.t)+'</span>'}
+
+function render(names,res,cx){
+  last={names:names,res:res,cx:cx};
+  fillTsv(names,res,cx);
+  var conflicts=0,last=null;
+  res.forEach(function(r){
+    if(!r.off)return;
+    if(last)r.off.forEach(function(d,e){if(last[e].wd===d.wd)conflicts++});
+    last=r.off;
+  });
+  var st=$('status');st.hidden=false;
+  var cxConf=0;
+  res.forEach(function(r){if(!r.off)return;var seen={};r.off.forEach(function(d,e){if(cx[e]){if(seen[d.wd])cxConf++;seen[d.wd]=1}})});
+  var bad=conflicts+cxConf;
+  st.className='status '+(bad?'bad':'ok');
+  st.textContent=bad
+    ?(conflicts?conflicts+' repetição(ões) do mesmo dia em semanas seguidas. ':'')+(cxConf?cxConf+' caso(s) de operadoras de caixa folgando juntas: há mais operadoras de caixa do que dias disponíveis na semana.':'')
+    :'Escala gerada para '+names.length+' colaboradores. Nenhum repete o dia da semana em semanas seguidas.'+(cx.some(Boolean)?' As operadoras de caixa nunca folgam no mesmo dia.':'');
+
+  $('legend').innerHTML=[1,2,3,4,5].map(function(i){return '<span class="chip d'+i+'">'+['','Segunda','Terça','Quarta','Quinta','Sexta'][i]+'</span>'}).join('');
+
+  var h='<thead><tr><th>Colaborador</th>'+res.map(function(r,i){
+    var end=r.mon+6*DAY,from=r.days.length?r.days[0].t:r.mon;
+    var s=r.off?'':'<br>sem folga';
+    var first=i===0&&r.days.length&&r.days[0].wd!==1?Math.max(parse($('start').value),r.mon):r.mon;
+    return '<th><b>Semana '+(i+1)+'</b>'+fmt(i===0?Math.max(first,r.mon):r.mon)+' a '+fmt(end)+s+'</th>';
+  }).join('')+'</tr></thead><tbody>';
+  names.forEach(function(n,e){
+    h+='<tr><th scope="row">'+esc(n)+'</th>'+res.map(function(r){
+      return '<td>'+(r.off?chip(r.off[e]):'<span class="na">—</span>')+'</td>';
+    }).join('')+'</tr>';
+  });
+  $('t1').innerHTML=h+'</tbody>';
+
+  var h2='<thead><tr><th>Semana</th>'+[1,2,3,4,5].map(function(i){return '<th class="h'+i+'"><b>'+['','Segunda','Terça','Quarta','Quinta','Sexta'][i]+'</b></th>'}).join('')+'</tr></thead><tbody>';
+  res.forEach(function(r,i){
+    h2+='<tr><th scope="row">Semana '+(i+1)+'<br><span class="na" style="font-weight:400">'+fmt(r.mon)+' a '+fmt(r.mon+6*DAY)+'</span></th>';
+    for(var wd=1;wd<=5;wd++){
+      var day=r.days.filter(function(d){return d.wd===wd})[0],cell='';
+      if(day&&r.off){
+        var who=[];r.off.forEach(function(d,e){if(d.wd===wd)who.push(esc(names[e]))});
+        cell=who.length?'<b class="na" style="font-weight:500">'+fmt(day.t)+'</b><br>'+who.join('<br>'):'<span class="na">'+fmt(day.t)+'</span>';
+      }else if(day){cell='<span class="na">'+fmt(day.t)+' · sem folga</span>'}
+      else cell='<span class="na">—</span>';
+      h2+='<td>'+cell+'</td>';
+    }
+    h2+='</tr>';
+  });
+  $('t2').innerHTML=h2+'</tbody>';
+}
+
+var cxSet={},last=null;
+function syncCx(names){
+  var box=$('caixa');
+  Array.prototype.forEach.call(box.querySelectorAll('input'),function(i){cxSet[i.value]=i.checked});
+  box.innerHTML=names.map(function(n){return '<label class="check"><input type="checkbox" value="'+esc(n)+'"'+(cxSet[n]?' checked':'')+'> <span>'+esc(n)+'</span></label>'}).join('');
+  return names.map(function(n){return !!cxSet[n]});
+}
+
+function run(){
+  var names=$('names').value.split('\n').map(function(s){return s.trim()}).filter(Boolean);
+  var cx=syncCx(names);
+  var weeks=Math.min(52,Math.max(1,parseInt($('weeks').value,10)||1)),start=$('start').value;
+  var st=$('status');
+  if(!start||!names.length){st.hidden=false;st.className='status bad';st.textContent='Informe a data inicial e ao menos um colaborador.';return}
+  var partial=$('partial').checked;
+  try{localStorage.setItem(KEY,JSON.stringify({names:$('names').value,weeks:weeks,start:start,partial:partial,cx:cxSet}))}catch(e){}
+  render(names,generate(names,start,weeks,partial,cx),cx);
+}
+
+var def=[];for(var i=1;i<=8;i++)def.push('Colaborador '+i);
+$('names').value=def.join('\n');
+try{
+  var s=JSON.parse(localStorage.getItem(KEY)||'null');
+  if(s){$('names').value=s.names;$('weeks').value=s.weeks;$('start').value=s.start;$('partial').checked=!!s.partial;cxSet=s.cx||{}}
+}catch(e){}
+['go'].forEach(function(id){$(id).addEventListener('click',run)});
+$('caixa').addEventListener('change',run);
+function fmtY(t){return fmt(t)+'/'+new Date(t).getUTCFullYear()}
+function setMsg(t){$('xlmsg').textContent=t}
+function fillTsv(names,res,cx){
+  var a=[['Colaborador','Caixa'].concat(res.map(function(r,i){return 'Semana '+(i+1)+' ('+fmtY(r.mon)+' a '+fmtY(r.mon+6*DAY)+')'}))].concat(names.map(function(n,e){return [n,cx[e]?'Sim':''].concat(res.map(function(r){return r.off?DIAS[r.off[e].wd]+' '+fmtY(r.off[e].t):'sem folga'}))}));
+  var b=[['Semana','Período','Segunda','Terça','Quarta','Quinta','Sexta']];
+  res.forEach(function(r,i){
+    var row=['Semana '+(i+1),fmtY(r.mon)+' a '+fmtY(r.mon+6*DAY)];
+    for(var wd=1;wd<=5;wd++){
+      var day=r.days.filter(function(d){return d.wd===wd})[0];
+      if(!day)row.push('');
+      else if(!r.off)row.push(fmt(day.t)+': sem folga');
+      else{var who=[];r.off.forEach(function(d,e){if(d.wd===wd)who.push(names[e])});row.push(fmt(day.t)+': '+(who.join(', ')||'—'))}
+    }
+    b.push(row);
+  });
+  var j=function(t){return t.map(function(r){return r.join('\t')}).join('\n')};
+  $('tsv1').value=j(a);$('tsv2').value=j(b);
+}
+['tsv1','tsv2'].forEach(function(id){$(id).addEventListener('focus',function(){this.select()})});
+function exportXlsx(dl){
+  if(!last)return;
+  if(typeof XLSX==='undefined'){setMsg('A biblioteca de planilhas não carregou. Verifique a conexão e recarregue a página.');return}
+  var names=last.names,res=last.res,cx=last.cx;
+  var a=[['Colaborador','Caixa'].concat(res.map(function(r,i){return 'Semana '+(i+1)+' ('+fmtY(r.mon)+' a '+fmtY(r.mon+6*DAY)+')'}))];
+  names.forEach(function(n,e){a.push([n,cx[e]?'Sim':''].concat(res.map(function(r){return r.off?DIAS[r.off[e].wd]+' '+fmtY(r.off[e].t):'sem folga'})))});
+  var b=[['Semana','Período','Segunda','Terça','Quarta','Quinta','Sexta']];
+  res.forEach(function(r,i){
+    var row=['Semana '+(i+1),fmtY(r.mon)+' a '+fmtY(r.mon+6*DAY)];
+    for(var wd=1;wd<=5;wd++){
+      var day=r.days.filter(function(d){return d.wd===wd})[0];
+      if(!day)row.push('');
+      else if(!r.off)row.push(fmt(day.t)+': sem folga');
+      else{var who=[];r.off.forEach(function(d,e){if(d.wd===wd)who.push(names[e])});row.push(fmt(day.t)+': '+(who.join(', ')||'—'))}
+    }
+    b.push(row);
+  });
+  var wb=XLSX.utils.book_new(),w1=XLSX.utils.aoa_to_sheet(a),w2=XLSX.utils.aoa_to_sheet(b);
+  w1['!cols']=[{wch:22},{wch:8}].concat(res.map(function(){return{wch:26}}));
+  w2['!cols']=[{wch:10},{wch:24}].concat([1,2,3,4,5].map(function(){return{wch:30}}));
+  XLSX.utils.book_append_sheet(wb,w1,'Por colaborador');
+  XLSX.utils.book_append_sheet(wb,w2,'Por semana');
+  var buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  setMsg('Aguardando confirmação para salvar…');
+  dl.save({filename:'escala-de-folgas.xlsx',data:buf}).then(function(){setMsg('Planilha salva.')},function(e){if(!e||e.code!=='declined')setMsg('Não foi possível salvar a planilha ('+((e&&e.code)||'erro')+').')});
+}
+try{
+  (window.claude&&window.claude.use?window.claude.use('downloads'):Promise.resolve(null)).then(function(dl){
+    if(!dl)return;
+    $('xl').hidden=false;
+    $('xl').addEventListener('click',function(){try{setMsg('Preparando a planilha…');exportXlsx(dl)}catch(err){setMsg('Erro ao gerar a planilha: '+(err&&err.message?err.message:err))}});
+  }).catch(function(){});
+}catch(e){}
+['start','weeks','names','partial'].forEach(function(id){$(id).addEventListener('change',run)});
+run();
+})();
+</script>
+</body>
+</html>
