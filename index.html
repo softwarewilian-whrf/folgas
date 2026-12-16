@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>WF Soluções Inteligentes</title>
+<title>Escala de folgas semanais</title>
 <meta name="claude:search" content="Gerador de escala de folgas semanais para lojas com turmas de horários de entrada diferentes. Cada colaborador tem função e turma; uma folga por semana, de segunda a sexta, sem repetir o dia da semana e sem folgar junto com quem tem a mesma função e turma. Gerente, líder, subgerente e visual merchandising folgam em dias diferentes. Tabelas por colaborador e por semana, exporta para Excel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -59,10 +59,8 @@ thead th b{display:block;color:var(--ink);font-size:.95rem}
 </head>
 <body>
 <main>
-  <h1>WF SOLUÇÕES INTELIGENTES</h1>
-  <h2>Escala de folgas semanais</h2>
+  <h1>Escala de folgas semanais</h1>
   <p class="lead">Uma folga por colaborador em cada semana, de segunda a sexta, sem repetir o dia da semana anterior. Defina as turmas, cadastre cada pessoa com função e turma, e a escala é gerada.</p>
-  <p class="lead"> Desenvolvido por Wilian Freitas (31) 9 7209-9510</p>
 
   <section class="card">
     <h2>1. Período</h2>
@@ -70,6 +68,7 @@ thead th b{display:block;color:var(--ink);font-size:.95rem}
       <div><label for="start">Data inicial de trabalho</label><input type="date" id="start" value="2026-12-16"></div>
       <div><label for="weeks">Quantidade de semanas</label><input type="number" id="weeks" min="1" max="52" value="12"></div>
       <div><label class="check"><input type="checkbox" id="partial"> <span>Dar folga também na primeira semana, se for parcial</span></label></div>
+      <div><label class="check"><input type="checkbox" id="osat"> <span>Loja abre aos sábados</span></label><label class="check" style="margin-top:6px"><input type="checkbox" id="osun"> <span>Loja abre aos domingos</span></label><label class="check" style="margin-top:6px"><input type="checkbox" id="ohol"> <span>Loja abre em feriados nacionais</span></label><p class="hint">Opcional. A folga continua só de segunda a sexta. Feriado nacional com a loja fechada não recebe folga.</p></div>
     </div>
   </section>
 
@@ -120,7 +119,7 @@ thead th b{display:block;color:var(--ink);font-size:.95rem}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 (function(){
-const DIAS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],NOMES=['','Segunda','Terça','Quarta','Quinta','Sexta'],DAY=864e5,KEY='escala-folgas-v2';
+const DIAS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],NOMES=['','Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'],DAY=864e5,KEY='escala-folgas-v2';
 const FN=['Operador de caixa','Atendente','Estoquista','Auxiliar de limpeza','Líder de loja','Gerente','Subgerente','Visual merchandising'];
 const CHEFIA=['Líder de loja','Gerente','Subgerente','Visual merchandising'];
 const $=id=>document.getElementById(id);
@@ -135,6 +134,17 @@ let last=null;
 /* Regras: cada colaborador pertence a "grupos"; em cada grupo só uma pessoa por dia de folga */
 const keysOf=m=>{const k=['g|'+m.f+'|'+m.t];if(m.f==='Operador de caixa')k.push('caixa');if(CHEFIA.includes(m.f))k.push('chefia');return k};
 const keyLabel=(k,tm)=>{if(k==='caixa')return 'Operadores de caixa (todas as turmas)';if(k==='chefia')return 'Chefia (gerente, líder, subgerente, visual merchandising)';const p=k.split('|');return p[1]+' · '+tl(+p[2],tm)};
+
+const hcache={};
+function holidays(y){
+  if(hcache[y])return hcache[y];
+  const m={},add=(mo,d,n)=>{m[Date.UTC(y,mo-1,d)]=n};
+  add(1,1,'Confraternização Universal');add(4,21,'Tiradentes');add(5,1,'Dia do Trabalho');add(9,7,'Independência');add(10,12,'Nossa Senhora Aparecida');add(11,2,'Finados');add(11,15,'Proclamação da República');add(11,20,'Consciência Negra');add(12,25,'Natal');
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,mm=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*mm+114)/31),da=((h+l-7*mm+114)%31)+1;
+  m[Date.UTC(y,mo-1,da)-2*DAY]='Sexta-feira Santa';
+  return hcache[y]=m;
+}
+const holName=t=>holidays(new Date(t).getUTCFullYear())[t]||null;
 
 function solve(days,keys,prev,counts,load,w){
   const N=keys.length,D=days.length,size={};
@@ -177,17 +187,19 @@ function solve(days,keys,prev,counts,load,w){
   return asg;
 }
 
-function generate(emps,startStr,weeks,partial){
+function generate(emps,startStr,weeks,partial,opts){
   const t0=parse(startStr),N=emps.length,keys=emps.map(keysOf);
   const monday=t0-((new Date(t0).getUTCDay()+6)%7)*DAY;
   const counts=emps.map(()=>Array(7).fill(0)),load=Array(7).fill(0),prev=Array(N).fill(-1),out=[];
   for(let w=0;w<weeks;w++){
-    const mon=monday+w*7*DAY,days=[];
-    for(let i=1;i<=5;i++){const t=mon+(i-1)*DAY;if(t>=t0)days.push({wd:i,t})}
-    if(!days.length||(days.length<5&&!partial)){out.push({mon,days,off:null});continue}
+    const mon=monday+w*7*DAY,days=[],all=[];
+    for(let i=1;i<=7;i++){const t=mon+(i-1)*DAY;if(t>=t0)all.push({wd:i,t,hol:holName(t)})}
+    const wk=all.filter(d=>d.wd<=5),partialWeek=wk.length<5;
+    wk.forEach(d=>{if(!(d.hol&&!opts.hol))days.push(d)});
+    if(!days.length||(partialWeek&&!partial)){out.push({mon,days,all,off:null});continue}
     const off=solve(days,keys,prev,counts,load,w).map(di=>days[di]);
     off.forEach((d,e)=>{counts[e][d.wd]++;load[d.wd]++;prev[e]=d.wd});
-    out.push({mon,days,off});
+    out.push({mon,days,all,off});
   }
   return out;
 }
@@ -208,14 +220,15 @@ const chip=d=>'<span class="chip d'+d.wd+'">'+DIAS[d.wd]+' '+fmt(d.t)+'</span>';
 
 function tables(){
   const{emps,res,tm}=last;
-  const a=[['Colaborador','Função','Entrada'].concat(res.map((r,i)=>'Semana '+(i+1)+' ('+fmtY(r.mon)+' a '+fmtY(r.mon+6*DAY)+')'))];
+  const a=[['Colaborador','Função','Entrada'].concat(res.map((r,i)=>'Semana '+(i+1)+' ('+fmtY(r.all.length?r.all[0].t:r.mon)+' a '+fmtY(r.mon+6*DAY)+')'))];
   emps.forEach((m,e)=>a.push([m.n,m.f,tl(m.t,tm)].concat(res.map(r=>r.off?DIAS[r.off[e].wd]+' '+fmtY(r.off[e].t):'sem folga'))));
-  const b=[['Semana','Período','Segunda','Terça','Quarta','Quinta','Sexta']];
+  const b=[['Semana','Período','Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo']];
   res.forEach((r,i)=>{
-    const row=['Semana '+(i+1),fmtY(r.mon)+' a '+fmtY(r.mon+6*DAY)];
-    for(let wd=1;wd<=5;wd++){
-      const day=r.days.find(d=>d.wd===wd);
-      if(!day)row.push('');
+    const row=['Semana '+(i+1),fmtY(r.all.length?r.all[0].t:r.mon)+' a '+fmtY(r.mon+6*DAY)];
+    for(let wd=1;wd<=7;wd++){
+      const day=r.days.find(d=>d.wd===wd),ad=r.all.find(d=>d.wd===wd);
+      if(wd>5){row.push(ad?fmt(ad.t)+': '+(ad.hol?'Feriado ('+ad.hol+'), ':'')+((wd===6?last.opts.sat:last.opts.sun)?'loja aberta':'loja fechada'):'');continue}
+      if(!day)row.push(ad?fmt(ad.t)+': '+(ad.hol?'Feriado ('+ad.hol+'), loja fechada':'—'):'');
       else if(!r.off)row.push(fmt(day.t)+': sem folga');
       else{const who=[];r.off.forEach((d,e)=>{if(d.wd===wd)who.push(emps[e].n+' ('+emps[e].f+', '+tl(emps[e].t,tm)+')')});row.push(fmt(day.t)+': '+(who.join('; ')||'—'))}
     }
@@ -224,8 +237,8 @@ function tables(){
   return{a,b};
 }
 
-function render(emps,res,tm){
-  last={emps,res,tm};
+function render(emps,res,tm,opts){
+  last={emps,res,tm,opts};
   const{rep,bad}=check(res,emps,tm),st=$('status');
   st.hidden=false;st.className='status '+(rep||bad.length?'bad':'ok');
   st.textContent=(rep||bad.length)
@@ -234,7 +247,7 @@ function render(emps,res,tm){
   $('legend').innerHTML=[1,2,3,4,5].map(i=>'<span class="chip d'+i+'">'+NOMES[i]+'</span>').join('');
 
   let h='<thead><tr><th>Colaborador</th><th>Função</th><th>Entrada</th>'+res.map((r,i)=>{
-    const from=r.days.length?r.days[0].t:r.mon;
+    const from=r.all.length?r.all[0].t:r.mon;
     return '<th><b>Semana '+(i+1)+'</b>'+fmt(from)+' a '+fmt(r.mon+6*DAY)+(r.off?'':'<br>sem folga')+'</th>';
   }).join('')+'</tr></thead><tbody>';
   emps.forEach((m,e)=>{
@@ -242,11 +255,15 @@ function render(emps,res,tm){
   });
   $('tbl1').innerHTML=h+'</tbody>';
 
-  let h2='<thead><tr><th>Semana</th>'+[1,2,3,4,5].map(i=>'<th class="h'+i+'"><b>'+NOMES[i]+'</b></th>').join('')+'</tr></thead><tbody>';
+  let h2='<thead><tr><th>Semana</th>'+[1,2,3,4,5,6,7].map(i=>'<th class="h'+i+'"><b>'+NOMES[i]+'</b></th>').join('')+'</tr></thead><tbody>';
   res.forEach((r,i)=>{
-    h2+='<tr><th scope="row">Semana '+(i+1)+'<br><span class="na" style="font-weight:400">'+fmt(r.mon)+' a '+fmt(r.mon+6*DAY)+'</span></th>';
-    for(let wd=1;wd<=5;wd++){
-      const day=r.days.find(d=>d.wd===wd);let cell='<span class="na">—</span>';
+    h2+='<tr><th scope="row">Semana '+(i+1)+'<br><span class="na" style="font-weight:400">'+fmt(r.all.length?r.all[0].t:r.mon)+' a '+fmt(r.mon+6*DAY)+'</span></th>';
+    for(let wd=1;wd<=7;wd++){
+      const day=r.days.find(d=>d.wd===wd),ad=r.all.find(d=>d.wd===wd);let cell='<span class="na">—</span>';
+      if(ad){
+        const open=wd<6||(wd===6?opts.sat:opts.sun),lab=ad.hol?'Feriado · '+ad.hol+(opts.hol?' · loja aberta':' · loja fechada'):(wd>5?(open?'Loja aberta':'Loja fechada'):'');
+        cell='<b class="na" style="font-weight:500">'+fmt(ad.t)+'</b>'+(lab?'<br><span class="na">'+esc(lab)+'</span>':'');
+      }
       if(day&&!r.off)cell='<span class="na">'+fmt(day.t)+' · sem folga</span>';
       else if(day){
         const who=[];r.off.forEach((d,e)=>{if(d.wd===wd)who.push(esc(emps[e].n)+' <span class="na">· '+esc(emps[e].f)+' '+esc(tl(emps[e].t,tm))+'</span>')});
@@ -282,9 +299,9 @@ function run(){
   const emps=readEmps(),st=$('status'),start=$('start').value;
   const weeks=Math.min(52,Math.max(1,parseInt($('weeks').value,10)||1));
   if(!start||!emps.length){st.hidden=false;st.className='status bad';st.textContent='Informe a data inicial e ao menos um colaborador com nome.';return}
-  const tm=times(),partial=$('partial').checked;
-  try{localStorage.setItem(KEY,JSON.stringify({start,weeks,partial,tm,emps}))}catch(e){}
-  render(emps,generate(emps,start,weeks,partial),tm);
+  const tm=times(),partial=$('partial').checked,opts={sat:$('osat').checked,sun:$('osun').checked,hol:$('ohol').checked};
+  try{localStorage.setItem(KEY,JSON.stringify({start,weeks,partial,tm,emps,opts}))}catch(e){}
+  render(emps,generate(emps,start,weeks,partial,opts),tm,opts);
 }
 
 /* Início */
@@ -292,6 +309,7 @@ let saved=null;
 try{saved=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 if(saved&&saved.emps&&saved.emps.length){
   $('start').value=saved.start;$('weeks').value=saved.weeks;$('partial').checked=!!saved.partial;
+  if(saved.opts){$('osat').checked=!!saved.opts.sat;$('osun').checked=!!saved.opts.sun;$('ohol').checked=!!saved.opts.hol}
   (saved.tm||[]).forEach((v,i)=>{$('t'+(i+1)).value=v});
   saved.emps.forEach(m=>addRow(m.n,m.f,m.t));
 }else{
@@ -301,7 +319,7 @@ $('add').addEventListener('click',()=>{addRow('','Atendente',1);const r=$('emps'
 $('emps').addEventListener('click',e=>{if(e.target.classList.contains('x')){e.target.closest('tr').remove();run()}});
 $('emps').addEventListener('change',run);
 $('go').addEventListener('click',run);
-['start','weeks','partial'].forEach(id=>$(id).addEventListener('change',run));
+['start','weeks','partial','osat','osun','ohol'].forEach(id=>$(id).addEventListener('change',run));
 [1,2,3,4].forEach(i=>$('t'+i).addEventListener('change',()=>{document.querySelectorAll('.et').forEach(s=>fillTurma(s));run()}));
 ['tsv1','tsv2'].forEach(id=>$(id).addEventListener('focus',function(){this.select()}));
 
@@ -312,7 +330,7 @@ function exportXlsx(dl){
   if(typeof XLSX==='undefined'){setMsg('A biblioteca de planilhas não carregou. Verifique a conexão e recarregue a página.');return}
   const t=tables(),wb=XLSX.utils.book_new(),w1=XLSX.utils.aoa_to_sheet(t.a),w2=XLSX.utils.aoa_to_sheet(t.b);
   w1['!cols']=[{wch:22},{wch:20},{wch:10}].concat(last.res.map(()=>({wch:26})));
-  w2['!cols']=[{wch:10},{wch:24}].concat([1,2,3,4,5].map(()=>({wch:44})));
+  w2['!cols']=[{wch:10},{wch:24}].concat([1,2,3,4,5,6,7].map(()=>({wch:44})));
   XLSX.utils.book_append_sheet(wb,w1,'Por colaborador');
   XLSX.utils.book_append_sheet(wb,w2,'Por semana');
   if(!dl){XLSX.writeFile(wb,'escala-de-folgas.xlsx');setMsg('Planilha baixada.');return}
