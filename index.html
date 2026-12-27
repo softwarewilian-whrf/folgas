@@ -69,7 +69,7 @@ thead th b{display:block;color:var(--ink);font-size:.95rem}
   <h2>Escala de folgas semanais (5x2)</h2>
   <h2>Desenvolvido por Wilian Freitas (31) 9 7209-9510</h2>
 
-  <p class="lead">Todos os colaboradores trabalham aos <strong>sábados</strong>. Lojas fechadas aos domingos concedem folga fixa no domingo + <strong>1 folga de segunda a sexta</strong>. Lojas abertas aos domingos concedem <strong>2 folgas semanais apenas de segunda a sexta e domingos</strong>.</p>
+  <p class="lead">Todos os colaboradores trabalham aos <strong>sábados e domingos</strong>. Cada funcionário recebe uma folga por semana, de segunda a sexta, em rodízio sequencial. São permitidas no máximo 2 folgas por dia, com preferência por evitar sextas-feiras.</p>
 
   <section class="card">
     <h2>1. Funcionamento da Loja &amp; Período</h2>
@@ -130,7 +130,7 @@ thead th b{display:block;color:var(--ink);font-size:.95rem}
 
   <section class="card">
     <h2>3. Colaboradores</h2>
-    <p class="hint">Quem tem a mesma função e a mesma turma nunca folga no mesmo dia. Operadores de caixa nunca folgam juntos, mesmo em turmas diferentes. Gerente, líder de loja, subgerente e visual merchandising também folgam em dias diferentes entre si.</p>
+    <p class="hint">Quem tem a mesma função e a mesma turma nunca folga no mesmo dia. Operadores de caixa nunca folgam juntos, mesmo em turmas diferentes. Gerente, líder de loja, subgerente e visual merchandising também folgam em dias diferentes entre si. Limite de 2 folgas por dia.</p>
     <div class="scroll" style="margin-top:10px;border:0">
       <table class="emps"><thead><tr><th>Nome</th><th>Função</th><th>Turma</th><th></th></tr></thead><tbody id="emps"></tbody></table>
     </div>
@@ -236,10 +236,19 @@ function solveWeek(days, needed, keys, prevWds, counts, load, sunWorkedCount, su
     const hasSun=wds.includes(7);
 
     wds.forEach((wd, idx)=>{
-      if(prevWds[e].includes(wd)) s += 600; // Evita repetir mesmo dia da semana anterior
-      s += dayN[combo[idx]] * 110;
+      if(prevWds[e].includes(wd)) s += 10000;
+      if(prevWds[e].length){
+        const expected = (prevWds[e][0] % 5) + 1;
+        const distance = (wd - expected + 5) % 5;
+        s += distance * 900;
+      } else {
+        // Na primeira semana, distribui de forma equilibrada e evita sexta.
+        s += (wd === 5 ? 700 : 0);
+      }
+      s += dayN[combo[idx]] * 500;
       s += counts[e][wd] * 35;
       s += load[wd] * 3;
+      if(wd === 5) s += 250;
     });
 
     if(opts.openSun){
@@ -259,9 +268,8 @@ function solveWeek(days, needed, keys, prevWds, counts, load, sunWorkedCount, su
     return s;
   };
 
-  for(const extra of [0,1,2,3]){
-    const totalSlots = N * Math.min(needed, D);
-    const cap = Math.ceil(totalSlots / Math.max(1,D)) + extra;
+  for(const extra of [0]){
+    const cap = 2;
     const asg = Array(N).fill(null);
     const used = {};
     const dayN = Array(D).fill(0);
@@ -303,10 +311,11 @@ function solveWeek(days, needed, keys, prevWds, counts, load, sunWorkedCount, su
   }
 
   // Fallback minimizando conflitos
-  const asg=Array(N).fill(-1), used={}, dayN=Array(D).fill(0);
+  const asg=Array(N).fill(null), used={}, dayN=Array(D).fill(0);
   order.forEach(e=>{
-    let best=combos[0], bc=1e18;
+    let best=null, bc=1e18;
     for(const combo of combos){
+      if(combo.some(di=>dayN[di]>=2)) continue;
       let c=comboScore(e,combo,dayN);
       combo.forEach(di=>{
         keys[e].forEach(k=>{c += (used[k+'#'+di]||0)*1e5});
@@ -314,7 +323,7 @@ function solveWeek(days, needed, keys, prevWds, counts, load, sunWorkedCount, su
       if(c<bc){bc=c;best=combo}
     }
     asg[e]=best;
-    best.forEach(di=>{
+    if(best) best.forEach(di=>{
       dayN[di]++;
       keys[e].forEach(k=>{used[k+'#'+di]=(used[k+'#'+di]||0)+1});
     });
@@ -353,13 +362,13 @@ function generate(emps, startStr, weeks, opts){
     // - Loja aberta aos domingos (opts.openSun): APENAS Segunda a Sexta e Domingo (wd 1..5 e 7)
     const rotDays = all.filter(d=>{
       if(d.wd===6) return false;
-      if(d.wd===7 && !opts.openSun) return false;
+      if(d.wd===7) return false;
       if(d.hol && !opts.hol) return false;
       return true;
     });
 
-    const fixedSun = (!opts.openSun) ? all.find(d=>d.wd===7) : null;
-    const neededRot = opts.openSun ? 2 : 1;
+    const fixedSun = null;
+    const neededRot = 1;
 
     if(!rotDays.length && !fixedSun){
       out.push({mon, days:[], all, off:null, fixedSun:null});
@@ -393,12 +402,13 @@ function generate(emps, startStr, weeks, opts){
 
 function check(res, emps, tm){
   const keys=emps.map(keysOf), bad=new Set();
-  let rep=0, lw=null;
+  let rep=0, lw=null, missing=0;
   res.forEach(r=>{
     if(!r.off) return;
     if(lw){
       r.off.forEach((empDays, e)=>{
-        const prev=lw[e].map(d=>d.wd);
+        if(!empDays || !empDays.length) missing++;
+        const prev=(lw[e]||[]).map(d=>d.wd);
         empDays.forEach(d=>{ if(prev.includes(d.wd)) rep++; });
       });
     }
@@ -412,7 +422,7 @@ function check(res, emps, tm){
       });
     }));
   });
-  return {rep, bad:[...bad]};
+  return {rep, bad:[...bad], missing};
 }
 
 const chip=(d, isFixed)=>'<span class="chip '+(isFixed?'fixed':'d'+d.wd)+'" title="'+(isFixed?'Loja fechada aos domingos':'Folga')+'">'+DIAS[d.wd]+' '+fmt(d.t)+(isFixed?' (Loja fechada)':'')+'</span>';
@@ -453,16 +463,16 @@ function tables(){
 
 function render(emps,res,tm,opts){
   last={emps,res,tm,opts};
-  const{rep,bad}=check(res,emps,tm), st=$('status');
+  const{rep,bad,missing}=check(res,emps,tm), st=$('status');
   st.hidden=false;
-  st.className='status '+(rep||bad.length?'bad':'ok');
-  st.textContent=(rep||bad.length)
-    ?(bad.length?'Não foi possível separar as folgas de: '+bad.join('; ')+'. Há mais pessoas nesse grupo do que dias disponíveis na semana, ou as regras se sobrepõem. ':'')+(rep?rep+' repetição(ões) do mesmo dia da semana em semanas seguidas.':'')
-    :'Escala 5x2 gerada para '+emps.length+' colaboradores ('+(opts.openSun?'Folgas de Seg a Sex + Domingos; todos trabalham aos sábados':'Folgas apenas de Seg a Sex; todos trabalham aos sábados e loja fechada aos domingos')+'). Nenhuma regra violada.';
+  st.className='status '+(rep||bad.length||missing?'bad':'ok');
+  st.textContent=(rep||bad.length||missing)
+    ?(missing?missing+' colaborador(es) ficaram sem folga nesta semana porque o limite de 2 por dia ou as restrições de função/turma impedem acomodar todos. ':'')+(bad.length?'Não foi possível separar as folgas de: '+bad.join('; ')+'. Há mais pessoas nesse grupo do que dias disponíveis na semana, ou as regras se sobrepõem. ':'')+(rep?rep+' repetição(ões) do mesmo dia da semana em semanas seguidas.':'')
+    :'Escala gerada: folgas de segunda a sexta, no máximo 2 por dia; ninguém folga aos sábados ou domingos. Rodízio semanal sequencial e preferência por evitar sextas-feiras.';
 
-  const legDays = opts.openSun ? [1,2,3,4,5,7] : [1,2,3,4,5];
+  const legDays = [1,2,3,4,5];
   let legHtml = legDays.map(i=>'<span class="chip d'+i+'">'+NOMES[i]+'</span>').join('');
-  if(!opts.openSun) legHtml += '<span class="chip fixed">Domingo (Loja fechada)</span>';
+  
   $('legend').innerHTML = legHtml;
 
   let h='<thead><tr><th>Colaborador</th><th>Função</th><th>Entrada</th>'+res.map((r,i)=>{
